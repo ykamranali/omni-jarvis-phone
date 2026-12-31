@@ -44,7 +44,8 @@ struct PhoneWebView: UIViewRepresentable {
         webView.scrollView.backgroundColor = .black
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.scrollView.bounces = false
-        webView.scrollView.isZoomEnabled = false
+        webView.scrollView.maximumZoomScale = 1
+        webView.scrollView.minimumZoomScale = 1
         webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
