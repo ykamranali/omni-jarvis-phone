@@ -1,0 +1,45 @@
+name: OmniJarvisPhone
+options:
+  bundleIdPrefix: ai.omnijarvis
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    MARKETING_VERSION: "2.8.0"
+    CURRENT_PROJECT_VERSION: "20800"
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    TARGETED_DEVICE_FAMILY: "1"
+
+targets:
+  OmniJarvisPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: OmniJarvisPhone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ai.omnijarvis.phone
+        PRODUCT_NAME: OmniJarvisPhone
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+    info:
+      path: OmniJarvisPhone/Info.plist
+      properties:
+        CFBundleDisplayName: Omni Jarvis
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        NSCameraUsageDescription: Scan the pairing QR code shown in Omni Jarvis on your PC.
+        ITSAppUsesNonExemptEncryption: false
+    scheme:
+      testTargets: []

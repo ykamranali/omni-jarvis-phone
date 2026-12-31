@@ -1,0 +1,16 @@
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+ios/OmniJarvisPhone.xcodeproj/
+ios/OmniJarvisPhone/Info.plist
+ios/build/
+ios/DerivedData/
+dist/
+*.p12
+*.jks
+*.keystore
+*.apk
+*.ipa
+*.idsig
