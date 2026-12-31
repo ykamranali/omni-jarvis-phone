@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private static final Pattern PAYLOAD = Pattern.compile("(?:^#|&)p=[A-Za-z0-9_-]{16,4096}");
 
     private WebView webView;
+    private FrameLayout root;
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private String pendingSpeech = null;
@@ -40,7 +41,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
         webView = new WebView(this);
         webView.setBackgroundColor(Color.BLACK);
@@ -50,13 +51,14 @@ public class MainActivity extends Activity {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             getWindow().setDecorFitsSystemWindows(false);
-            webView.setOnApplyWindowInsetsListener((view, insets) -> {
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
                         | WindowInsets.Type.displayCutout()
                         | WindowInsets.Type.ime());
                 view.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                 return WindowInsets.CONSUMED;
             });
+            root.requestApplyInsets();
         }
 
         WebSettings settings = webView.getSettings();
@@ -157,6 +159,12 @@ public class MainActivity extends Activity {
                 if (tts != null) tts.stop();
             });
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (root != null) root.requestApplyInsets();
     }
 
     @Override
