@@ -37,16 +37,20 @@ final class PhoneModel: ObservableObject {
         let isLocal = host == "localhost" || host == "127.0.0.1"
         let secure = scheme == "https" || (scheme == "http" && isLocal)
         guard secure else { return nil }
-        let hostAllowed = host == "omnijarvis-api.omnijarvis.workers.dev"
-            || allowedHostSuffixes.contains(where: { host.hasSuffix($0) })
-            || isLocal
-        guard hostAllowed else { return nil }
+        guard isAllowedHost(host) else { return nil }
         let path = url.path
         guard path == "/m" || path.hasPrefix("/m/") else { return nil }
         guard let fragment = url.fragment else { return nil }
         let pattern = "(?:^#|&)p=[A-Za-z0-9_-]{16,4096}"
         guard ("#" + fragment).range(of: pattern, options: .regularExpression) != nil else { return nil }
         return url
+    }
+
+    static func isAllowedHost(_ host: String) -> Bool {
+        let lower = host.lowercased()
+        if lower == "localhost" || lower == "127.0.0.1" { return true }
+        return lower == "omnijarvis-api.omnijarvis.workers.dev"
+            || allowedHostSuffixes.contains(where: { lower.hasSuffix($0) })
     }
 
     static func jsQuote(_ value: String) -> String {
