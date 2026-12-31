@@ -197,7 +197,7 @@ public class ScannerActivity extends Activity implements SurfaceHolder.Callback,
             }
             camera.setParameters(params);
             camera.setDisplayOrientation(90);
-            camera.setPreviewTexture(surfaceView.getHolder().getSurface());
+            camera.setPreviewDisplay(surfaceView.getHolder());
             int bufferSize = previewSize.width * previewSize.height
                     * ImageFormat.getBitsPerPixel(ImageFormat.NV21) / 8;
             for (int i = 0; i < 3; i++) {
