@@ -7,8 +7,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "2.8.0"
-    CURRENT_PROJECT_VERSION: "20800"
+    MARKETING_VERSION: "2.8.1"
+    CURRENT_PROJECT_VERSION: "20801"
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "15.0"
     TARGETED_DEVICE_FAMILY: "1"
@@ -40,6 +40,8 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         NSCameraUsageDescription: Scan the pairing QR code shown in Omni Jarvis on your PC.
+        NSMicrophoneUsageDescription: Talk to Omni Jarvis with your voice.
+        NSSpeechRecognitionUsageDescription: Turn your voice into messages for Omni Jarvis.
         ITSAppUsesNonExemptEncryption: false
     scheme:
       testTargets: []

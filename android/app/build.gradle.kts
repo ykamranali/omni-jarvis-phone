@@ -3,7 +3,7 @@ plugins {
 }
 
 val versionNameFromFile = rootProject.file("../version.txt").let {
-    if (it.exists()) it.readText().trim().ifEmpty { "2.8.0" } else "2.8.0"
+    if (it.exists()) it.readText().trim().ifEmpty { "2.8.1" } else "2.8.1"
 }
 val versionParts = versionNameFromFile.split(".").map { it.toIntOrNull() ?: 0 }
 val computedVersionCode = versionParts.getOrElse(0) { 0 } * 10000 +

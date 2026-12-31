@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -31,6 +32,9 @@ public class MainActivity extends Activity {
     private static final Pattern PAYLOAD = Pattern.compile("(?:^#|&)p=[A-Za-z0-9_-]{16,4096}");
 
     private WebView webView;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private String pendingSpeech = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -63,6 +67,24 @@ public class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setUserAgentString(settings.getUserAgentString() + " OmniJarvisPhone");
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
+
+        tts = new TextToSpeech(getApplicationContext(), status -> {
+            if (status == TextToSpeech.SUCCESS && tts != null) {
+                tts.setLanguage(Locale.getDefault());
+                ttsReady = true;
+                String pending = pendingSpeech;
+                pendingSpeech = null;
+                if (pending != null) {
+                    tts.speak(pending, TextToSpeech.QUEUE_FLUSH, null, "omni-jarvis");
+                }
+            }
+        });
 
         webView.addJavascriptInterface(new Bridge(), "OmniJarvisNative");
         webView.setWebChromeClient(new WebChromeClient());
@@ -104,7 +126,35 @@ public class MainActivity extends Activity {
                 try {
                     startActivityForResult(intent, REQ_VOICE);
                 } catch (ActivityNotFoundException ignored) {
+                    webView.evaluateJavascript(
+                            "window.__ojVoiceError && window.__ojVoiceError('Voice input is not available on this phone.')",
+                            null);
                 }
+            });
+        }
+
+        @JavascriptInterface
+        public void speak(String text) {
+            if (text == null) return;
+            String spoken = text.trim();
+            if (spoken.isEmpty()) return;
+            if (spoken.length() > 4000) spoken = spoken.substring(0, 4000);
+            final String payload = spoken;
+            runOnUiThread(() -> {
+                if (tts == null) return;
+                if (!ttsReady) {
+                    pendingSpeech = payload;
+                    return;
+                }
+                tts.speak(payload, TextToSpeech.QUEUE_FLUSH, null, "omni-jarvis");
+            });
+        }
+
+        @JavascriptInterface
+        public void stopSpeaking() {
+            runOnUiThread(() -> {
+                pendingSpeech = null;
+                if (tts != null) tts.stop();
             });
         }
     }
@@ -130,18 +180,35 @@ public class MainActivity extends Activity {
                 }
             }
         } else if (requestCode == REQ_VOICE) {
+            String spoken = null;
             if (resultCode == RESULT_OK && data != null) {
                 ArrayList<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
                 if (results != null && !results.isEmpty()) {
-                    String spoken = results.get(0);
-                    if (spoken != null && !spoken.trim().isEmpty()) {
-                        webView.evaluateJavascript(
-                                "window.__ojVoiceResult && window.__ojVoiceResult(" + JSONObject.quote(spoken) + ")",
-                                null);
-                    }
+                    spoken = results.get(0);
                 }
             }
+            if (spoken != null && !spoken.trim().isEmpty()) {
+                webView.evaluateJavascript(
+                        "window.__ojVoiceResult && window.__ojVoiceResult(" + JSONObject.quote(spoken) + ")",
+                        null);
+            } else {
+                webView.evaluateJavascript("window.__ojVoiceError && window.__ojVoiceError('')", null);
+            }
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Exception ignored) {
+            }
+            tts = null;
+            ttsReady = false;
+        }
+        super.onDestroy();
     }
 
     private void setPairStatus(String message) {

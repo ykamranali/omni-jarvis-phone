@@ -1,13 +1,16 @@
 # Omni Jarvis — Phone apps
 
 Native shells for the Omni Jarvis phone companion. Both apps load the live companion page at
-`https://omnijarvis-api.omnijarvis.workers.dev/m/` and add the two things a mobile browser cannot do
-reliably on its own: an in-app QR scanner for pairing and (Android) native voice input.
+`https://omnijarvis-api.omnijarvis.workers.dev/m/` and add what a mobile browser cannot do
+reliably on its own: an in-app QR scanner for pairing, native voice input (speech to text) and
+native spoken replies (text to speech).
 
 - **Android** (`android/`): Java WebView app, package `ai.omnijarvis.phone`, minSdk 26, targetSdk 35, QR
-  decoding with ZXing core, no third-party UI frameworks.
+  decoding with ZXing core, `RecognizerIntent` voice input and `TextToSpeech` replies, no third-party UI
+  frameworks.
 - **iOS** (`ios/`): SwiftUI + WKWebView app generated with XcodeGen, bundle id `ai.omnijarvis.phone`,
-  iOS 15+, AVFoundation QR scanner.
+  iOS 15+, AVFoundation QR scanner, `SFSpeechRecognizer` + `AVAudioEngine` voice input and
+  `AVSpeechSynthesizer` replies.
 
 ## Builds
 

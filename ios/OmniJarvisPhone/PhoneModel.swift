@@ -7,7 +7,10 @@ final class PhoneModel: ObservableObject {
     static let allowedHostSuffixes = [".omnijarvis.workers.dev", ".omnijarvis.vercel.app"]
 
     @Published var presentingScanner = false
-    weak var webView: WKWebView?
+    let voice = VoiceController()
+    weak var webView: WKWebView? {
+        didSet { voice.webView = webView }
+    }
 
     func scanRequested() {
         presentingScanner = true

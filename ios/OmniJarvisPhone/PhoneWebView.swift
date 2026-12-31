@@ -7,10 +7,15 @@ struct PhoneWebView: UIViewRepresentable {
 
     private static let bridgeJS = """
     (function () {
+      function post(payload) {
+        window.webkit.messageHandlers.omniJarvis.postMessage(payload);
+      }
       window.OmniJarvisNative = {
-        scanQr: function () {
-          window.webkit.messageHandlers.omniJarvis.postMessage({ action: 'scanQr' });
-        }
+        scanQr: function () { post({ action: 'scanQr' }); },
+        startVoice: function () { post({ action: 'startVoice' }); },
+        stopVoice: function () { post({ action: 'stopVoice' }); },
+        speak: function (text) { post({ action: 'speak', text: String(text == null ? '' : text) }); },
+        stopSpeaking: function () { post({ action: 'stopSpeaking' }); }
       };
     })();
     """
@@ -37,6 +42,10 @@ struct PhoneWebView: UIViewRepresentable {
         webView.backgroundColor = .black
         webView.isOpaque = false
         webView.scrollView.backgroundColor = .black
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.scrollView.bounces = false
+        webView.scrollView.isZoomEnabled = false
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.navigationDelegate = context.coordinator
         webView.uiDelegate = context.coordinator
         webView.allowsBackForwardNavigationGestures = false
@@ -60,9 +69,25 @@ struct PhoneWebView: UIViewRepresentable {
                   let action = body["action"] as? String else {
                 return
             }
-            if action == "scanQr" {
+            if action == "scanQr" || action == "startVoice" || action == "stopVoice"
+                || action == "speak" || action == "stopSpeaking" {
+                let text = body["text"] as? String ?? ""
                 DispatchQueue.main.async { [weak self] in
-                    self?.model?.scanRequested()
+                    guard let model = self?.model else { return }
+                    switch action {
+                    case "scanQr":
+                        model.scanRequested()
+                    case "startVoice":
+                        model.voice.startVoice()
+                    case "stopVoice":
+                        model.voice.stopVoice()
+                    case "speak":
+                        model.voice.speak(text)
+                    case "stopSpeaking":
+                        model.voice.stopSpeaking()
+                    default:
+                        break
+                    }
                 }
             }
         }
