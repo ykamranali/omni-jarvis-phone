@@ -2,14 +2,19 @@ package ai.omnijarvis.phone;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.util.Base64;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -18,9 +23,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -36,6 +46,8 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean ttsReady = false;
     private String pendingSpeech = null;
+    private boolean pageReady = false;
+    private String pendingShare = null;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -79,6 +91,21 @@ public class MainActivity extends Activity {
         tts = new TextToSpeech(getApplicationContext(), status -> {
             if (status == TextToSpeech.SUCCESS && tts != null) {
                 tts.setLanguage(Locale.getDefault());
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override
+                    public void onStart(String utteranceId) {
+                    }
+
+                    @Override
+                    public void onDone(String utteranceId) {
+                        if ("omni-jarvis".equals(utteranceId)) notifySpoken();
+                    }
+
+                    @Override
+                    public void onError(String utteranceId) {
+                        if ("omni-jarvis".equals(utteranceId)) notifySpoken();
+                    }
+                });
                 ttsReady = true;
                 String pending = pendingSpeech;
                 pendingSpeech = null;
@@ -91,6 +118,21 @@ public class MainActivity extends Activity {
         webView.addJavascriptInterface(new Bridge(), "OmniJarvisNative");
         webView.setWebChromeClient(new WebChromeClient());
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                pageReady = false;
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pageReady = true;
+                if (pendingShare != null) {
+                    String shared = pendingShare;
+                    pendingShare = null;
+                    deliverShare(shared);
+                }
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -109,7 +151,46 @@ public class MainActivity extends Activity {
             }
         });
 
+        handleShareIntent(getIntent());
         webView.loadUrl(APP_URL);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleShareIntent(intent);
+    }
+
+    private void handleShareIntent(Intent intent) {
+        if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return;
+        String type = intent.getType();
+        if (type == null || !type.startsWith("text/")) return;
+        CharSequence text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT);
+        CharSequence subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT);
+        String shared = text == null ? "" : text.toString().trim();
+        if (shared.isEmpty() && subject != null) shared = subject.toString().trim();
+        if (shared.length() > 4000) shared = shared.substring(0, 4000);
+        if (shared.isEmpty()) return;
+        if (pageReady) {
+            deliverShare(shared);
+        } else {
+            pendingShare = shared;
+        }
+    }
+
+    private void deliverShare(String text) {
+        if (webView == null) return;
+        String js = "window.__ojShare && window.__ojShare(" + JSONObject.quote(text) + ")";
+        webView.evaluateJavascript(js, null);
+    }
+
+    private void notifySpoken() {
+        runOnUiThread(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("window.__ojSpoken && window.__ojSpoken()", null);
+            }
+        });
     }
 
     private class Bridge {
@@ -159,6 +240,79 @@ public class MainActivity extends Activity {
                 if (tts != null) tts.stop();
             });
         }
+
+        @JavascriptInterface
+        public void saveFile(String name, String mime, String base64) {
+            if (name == null || base64 == null || base64.isEmpty()) return;
+            final String safe = sanitizeFileName(name);
+            if (safe.isEmpty()) return;
+            final byte[] bytes;
+            try {
+                bytes = Base64.decode(base64, Base64.DEFAULT);
+            } catch (Exception err) {
+                toast("Could not save that file.");
+                return;
+            }
+            if (bytes.length == 0 || bytes.length > 8 * 1024 * 1024) {
+                toast("Could not save that file.");
+                return;
+            }
+            final String type = (mime == null || mime.trim().isEmpty()) ? "application/octet-stream" : mime.trim();
+            runOnUiThread(() -> {
+                try {
+                    String where;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ContentValues values = new ContentValues();
+                        values.put(MediaStore.MediaColumns.DISPLAY_NAME, safe);
+                        values.put(MediaStore.MediaColumns.MIME_TYPE, type);
+                        values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                        Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                        if (uri == null) throw new IOException("insert failed");
+                        try (OutputStream out = getContentResolver().openOutputStream(uri)) {
+                            if (out == null) throw new IOException("no stream");
+                            out.write(bytes);
+                        }
+                        where = "Downloads/" + safe;
+                    } else {
+                        File dir = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+                        if (dir == null) dir = new File(getFilesDir(), "downloads");
+                        if (!dir.exists() && !dir.mkdirs()) throw new IOException("mkdir failed");
+                        File file = new File(dir, safe);
+                        try (FileOutputStream out = new FileOutputStream(file)) {
+                            out.write(bytes);
+                        }
+                        where = file.getAbsolutePath();
+                    }
+                    toast("Saved " + where);
+                } catch (Exception err) {
+                    toast("Could not save that file.");
+                }
+            });
+        }
+    }
+
+    private void toast(String message) {
+        runOnUiThread(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_LONG).show());
+    }
+
+    static String sanitizeFileName(String raw) {
+        if (raw == null) return "";
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) return "";
+        StringBuilder out = new StringBuilder();
+        String stem = trimmed.length() > 100 ? trimmed.substring(0, 100) : trimmed;
+        for (int i = 0; i < stem.length(); i++) {
+            char c = stem.charAt(i);
+            if (c < 32 || c == 127) continue;
+            if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') {
+                out.append('_');
+            } else {
+                out.append(c);
+            }
+        }
+        String cleaned = out.toString().trim();
+        while (cleaned.startsWith(".")) cleaned = cleaned.substring(1);
+        return cleaned.isEmpty() ? "file" : cleaned;
     }
 
     @Override

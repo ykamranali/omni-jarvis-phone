@@ -3,7 +3,7 @@ import Foundation
 import Speech
 import WebKit
 
-final class VoiceController {
+final class VoiceController: NSObject, AVSpeechSynthesizerDelegate {
     weak var webView: WKWebView?
 
     private let synthesizer = AVSpeechSynthesizer()
@@ -12,6 +12,24 @@ final class VoiceController {
     private var recognitionTask: SFSpeechRecognitionTask?
     private var isListening = false
     private var tapInstalled = false
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        emitSpoken()
+    }
+
+    private func emitSpoken() {
+        DispatchQueue.main.async { [weak self] in
+            self?.webView?.evaluateJavaScript(
+                "window.__ojSpoken && window.__ojSpoken()",
+                completionHandler: nil
+            )
+        }
+    }
 
     func startVoice() {
         DispatchQueue.main.async { [weak self] in
